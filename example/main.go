@@ -32,11 +32,15 @@ import (
 	"bytes"
 	"context"
 	"crypto/ecdh"
+	"crypto/ecdsa"
 	"crypto/ed25519"
+	"crypto/elliptic"
 	"crypto/hmac"
 	"crypto/rand"
 	"crypto/sha512"
+	"crypto/tls"
 	"crypto/x509"
+	"crypto/x509/pkix"
 	"fmt"
 	"net"
 	"time"
@@ -46,44 +50,68 @@ import (
 )
 
 func main() {
-	serverAddress, serverPort := "127.0.0.1", "8443"
-	privateKey, _ := ecdh.X25519().GenerateKey(nil)
+	privateKey, _ := ecdh.X25519().GenerateKey(rand.Reader)
 	publicKey := privateKey.PublicKey()
 	var shortId [8]byte
 	rand.Read(shortId[:])
-	targetServerName, targetServerPort := "github.io", "443"
+	targetServerName := "localhost"
 	mldsa65PrivateKey, _ := mldsa.GenerateKey(mldsa.MLDSA65())
 	mldsa65PublicKey := mldsa65PrivateKey.PublicKey()
 
+	certPrivateKey, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	cert := x509.Certificate{Subject: pkix.Name{CommonName: string(make([]byte, 2048))}}
+	certDER, _ := x509.CreateCertificate(rand.Reader, &cert, &cert, &certPrivateKey.PublicKey, certPrivateKey)
+	tlsListener, err := tls.Listen("tcp", "127.0.0.1:0", &tls.Config{
+		NextProtos:   []string{"h2", "http/1.1"},
+		Certificates: []tls.Certificate{{Certificate: [][]byte{certDER}, PrivateKey: certPrivateKey}},
+	})
+	if err != nil {
+		fmt.Println(err)
+		return
+	}
 	go func() {
-		serverConfig := &reality.Config{
-			SessionTicketsDisabled: true,
-			NextProtos:             nil,
-			RealityServerConfig: reality.RealityServerConfig{
-				PrivateKey:  privateKey.Bytes(),
-				MLDSA65Seed: mldsa65PrivateKey.Bytes(),
-				ShortIds:    make(map[[8]byte]struct{}),
-				ServerNames: make(map[string]struct{}),
-				MaxTimeDiff: time.Second * 30,
-				DialContext: func(ctx context.Context) (net.Conn, error) {
-					return new(net.Dialer).DialContext(ctx, "tcp", net.JoinHostPort(targetServerName, targetServerPort))
-				},
-			},
-		}
-		serverConfig.RealityServerConfig.ShortIds[shortId] = struct{}{}
-		serverConfig.RealityServerConfig.ServerNames[targetServerName] = struct{}{}
-		listener, err := reality.RealityListen("tcp", net.JoinHostPort(serverAddress, serverPort), serverConfig)
+		conn, err := tlsListener.Accept()
 		if err != nil {
 			fmt.Println(err)
 			return
 		}
-		conn, err := listener.Accept()
+		err = conn.(*tls.Conn).Handshake()
+		if err != nil {
+			fmt.Println(err)
+		}
+		conn.Close()
+		tlsListener.Close()
+	}()
+
+	serverConfig := &reality.Config{
+		SessionTicketsDisabled: true,
+		NextProtos:             nil,
+		RealityServerConfig: reality.RealityServerConfig{
+			PrivateKey:  privateKey.Bytes(),
+			MLDSA65Seed: mldsa65PrivateKey.Bytes(),
+			ShortIds:    make(map[[8]byte]struct{}),
+			ServerNames: make(map[string]struct{}),
+			MaxTimeDiff: time.Second * 30,
+			DialContext: func(ctx context.Context) (net.Conn, error) {
+				return net.Dial("tcp", tlsListener.Addr().String())
+			},
+		},
+	}
+	serverConfig.RealityServerConfig.ShortIds[shortId] = struct{}{}
+	serverConfig.RealityServerConfig.ServerNames[targetServerName] = struct{}{}
+	realityListener, err := reality.RealityListen("tcp", "127.0.0.1:0", serverConfig)
+	if err != nil {
+		fmt.Println(err)
+		return
+	}
+	go func() {
+		conn, err := realityListener.Accept()
 		if err != nil {
 			fmt.Println(err)
 			return
 		}
 		conn.Close()
-		listener.Close()
+		realityListener.Close()
 	}()
 
 	verified := false
@@ -139,7 +167,7 @@ func main() {
 	if disablePQ := false; disablePQ {
 		clientConfig.CurvePreferences = []reality.CurveID{reality.X25519, reality.CurveP256, reality.CurveP384, reality.CurveP521}
 	}
-	conn, err := reality.Dial("tcp", net.JoinHostPort(serverAddress, serverPort), clientConfig)
+	conn, err := reality.Dial("tcp", realityListener.Addr().String(), clientConfig)
 	if err != nil {
 		fmt.Println(err)
 		return
