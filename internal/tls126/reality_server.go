@@ -39,19 +39,14 @@ import (
 	"crypto/aes"
 	"crypto/cipher"
 	"crypto/ecdh"
-	"crypto/ed25519"
 	"crypto/hkdf"
 	"crypto/hmac"
 	"crypto/mlkem"
-	"crypto/rand"
 	"crypto/sha256"
 	"crypto/sha512"
-	"crypto/x509"
-	"crypto/x509/pkix"
 	"encoding/binary"
 	"errors"
 	"io"
-	"math/big"
 	"net"
 	"runtime"
 	"sync"
@@ -129,15 +124,6 @@ var realityRecordTypes = [7]realityRecordType{
 	realityRecordTypeNewSessionTicket,
 }
 
-var (
-	initED25519Priv       sync.Once
-	ed25519Priv           ed25519.PrivateKey
-	initSignedCert        sync.Once
-	signedCert            []byte
-	initSignedCertMldsa65 sync.Once
-	signedCertMldsa65     []byte
-)
-
 func (hs *serverHandshakeStateTLS13) realityHandshake(authKey []byte) error {
 	c := hs.c
 
@@ -153,19 +139,16 @@ func (hs *serverHandshakeStateTLS13) realityHandshake(authKey []byte) error {
 		}
 	}
 
-	var peerPub = peerData
-	if hs.hello.serverShare.group == X25519MLKEM768 {
-		peerPub = peerData[mlkem.EncapsulationKeySize768:]
-	}
-
 	key, err := generateECDHEKey(c.config.rand(), X25519)
 	if err != nil {
 		return err
 	}
 	copy(hs.hello.serverShare.data, key.PublicKey().Bytes())
-	peerKey, err := key.Curve().NewPublicKey(peerPub)
-	if err != nil {
-		return err
+	var peerKey *ecdh.PublicKey
+	if hs.hello.serverShare.group == X25519MLKEM768 {
+		peerKey, err = key.Curve().NewPublicKey(peerData[mlkem.EncapsulationKeySize768:])
+	} else {
+		peerKey, err = key.Curve().NewPublicKey(peerData)
 	}
 	hs.sharedKey, err = key.ECDH(peerKey)
 	if err != nil {
@@ -185,37 +168,14 @@ func (hs *serverHandshakeStateTLS13) realityHandshake(authKey []byte) error {
 	c.serverName = hs.clientHello.serverName
 
 	var cert []byte
-	initED25519Priv.Do(func() {
-		var err error
-		_, ed25519Priv, err = ed25519.GenerateKey(rand.Reader)
-		if err != nil {
-			panic(err)
-		}
-	})
 	if len(c.config.RealityServerConfig.MLDSA65Seed) > 0 {
-		initSignedCertMldsa65.Do(func() {
-			certificateMldsa65 := x509.Certificate{SerialNumber: &big.Int{}, ExtraExtensions: []pkix.Extension{{Id: []int{0, 0}, Value: make([]byte, 3309)}}}
-			var err error
-			signedCertMldsa65, err = x509.CreateCertificate(rand.Reader, &certificateMldsa65, &certificateMldsa65, ed25519.PublicKey(ed25519Priv[32:]), ed25519Priv)
-			if err != nil {
-				panic(err)
-			}
-		})
-		cert = bytes.Clone(signedCertMldsa65)
+		cert = bytes.Clone(c.config.RealityServerConfig.signedCertificateMLDSA65())
 	} else {
-		initSignedCert.Do(func() {
-			certificate := x509.Certificate{SerialNumber: &big.Int{}}
-			var err error
-			signedCert, err = x509.CreateCertificate(rand.Reader, &certificate, &certificate, ed25519.PublicKey(ed25519Priv[32:]), ed25519Priv)
-			if err != nil {
-				panic(err)
-			}
-		})
-		cert = bytes.Clone(signedCert)
+		cert = bytes.Clone(c.config.RealityServerConfig.signedCertificate())
 	}
 
 	h := hmac.New(sha512.New, authKey)
-	_, err = h.Write(ed25519Priv[32:])
+	_, err = h.Write(c.config.RealityServerConfig.ed25519PrivateKey()[32:])
 	if err != nil {
 		return err
 	}
@@ -240,7 +200,7 @@ func (hs *serverHandshakeStateTLS13) realityHandshake(authKey []byte) error {
 
 	hs.cert = &Certificate{
 		Certificate: [][]byte{cert},
-		PrivateKey:  ed25519Priv,
+		PrivateKey:  c.config.RealityServerConfig.ed25519PrivateKey(),
 	}
 	hs.sigAlg = Ed25519
 

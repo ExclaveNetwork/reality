@@ -18,9 +18,11 @@ import (
 	"crypto/rsa"
 	"crypto/sha512"
 	"crypto/x509"
+	"crypto/x509/pkix"
 	"errors"
 	"fmt"
 	"io"
+	"math/big"
 	"net"
 	"runtime"
 	"slices"
@@ -964,6 +966,48 @@ type RealityServerConfig struct {
 
 	GetPostHandshakeRecords func(alpn []string, serverName string) ([]int, bool)
 	MaxUselessRecords       int
+
+	initED25519Priv       sync.Once
+	ed25519Priv           ed25519.PrivateKey
+	initSignedCert        sync.Once
+	signedCert            []byte
+	initSignedCertMLDSA65 sync.Once
+	signedCertMLDSA65     []byte
+}
+
+func (c *RealityServerConfig) ed25519PrivateKey() ed25519.PrivateKey {
+	c.initED25519Priv.Do(func() {
+		var err error
+		_, c.ed25519Priv, err = ed25519.GenerateKey(rand.Reader)
+		if err != nil {
+			panic(err)
+		}
+	})
+	return c.ed25519Priv
+}
+
+func (c *RealityServerConfig) signedCertificate() []byte {
+	c.initSignedCert.Do(func() {
+		cert := x509.Certificate{SerialNumber: &big.Int{}}
+		var err error
+		c.signedCert, err = x509.CreateCertificate(rand.Reader, &cert, &cert, ed25519.PublicKey(c.ed25519PrivateKey()[32:]), c.ed25519PrivateKey())
+		if err != nil {
+			panic(err)
+		}
+	})
+	return c.signedCert
+}
+
+func (c *RealityServerConfig) signedCertificateMLDSA65() []byte {
+	c.initSignedCertMLDSA65.Do(func() {
+		cert := x509.Certificate{SerialNumber: &big.Int{}, ExtraExtensions: []pkix.Extension{{Id: []int{0, 0}, Value: make([]byte, 3309)}}}
+		var err error
+		c.signedCertMLDSA65, err = x509.CreateCertificate(rand.Reader, &cert, &cert, ed25519.PublicKey(c.ed25519PrivateKey()[32:]), c.ed25519PrivateKey())
+		if err != nil {
+			panic(err)
+		}
+	})
+	return c.signedCertMLDSA65
 }
 
 // EncryptedClientHelloKey holds a private key that is associated

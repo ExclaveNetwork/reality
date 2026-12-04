@@ -42,6 +42,7 @@ import (
 	"crypto/x509"
 	"crypto/x509/pkix"
 	"fmt"
+	"math/big"
 	"net"
 	"time"
 
@@ -59,7 +60,12 @@ func main() {
 	mldsa65PublicKey := mldsa65PrivateKey.PublicKey()
 
 	certPrivateKey, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
-	cert := x509.Certificate{Subject: pkix.Name{CommonName: string(make([]byte, 2048))}}
+	cert := x509.Certificate{
+		SerialNumber: &big.Int{},
+		ExtraExtensions: []pkix.Extension{
+			{Id: []int{0, 0}, Value: make([]byte, 3309)},
+		},
+	}
 	certDER, _ := x509.CreateCertificate(rand.Reader, &cert, &cert, &certPrivateKey.PublicKey, certPrivateKey)
 	tlsListener, err := tls.Listen("tcp", "127.0.0.1:0", &tls.Config{
 		NextProtos:   []string{"h2", "http/1.1"},
