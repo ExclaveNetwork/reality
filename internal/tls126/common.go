@@ -1344,6 +1344,10 @@ const roleServer = false
 func (c *Config) supportedVersions(isClient bool) []uint16 {
 	versions := make([]uint16, 0, len(supportedVersions))
 	for _, v := range supportedVersions {
+		if kexPolicy() == "pq" && v < VersionTLS13 {
+			// Post-quantum algorithms are only available in TLS 1.3.
+			continue
+		}
 		if (c == nil || c.MinVersion == 0) && v < VersionTLS12 {
 			if isClient || godebug.Value("tls10server") != "1" {
 				continue
@@ -1386,6 +1390,13 @@ func supportedVersionsFromMax(maxVersion uint16) []uint16 {
 }
 
 func (c *Config) curvePreferences(version uint16) []CurveID {
+	return slices.DeleteFunc(c.configuredCurves(version), func(x CurveID) bool {
+		return !kexPolicyAllowsCurve(x)
+	})
+}
+
+// configuredCurves returns the configured curves without applying tlskex.
+func (c *Config) configuredCurves(version uint16) []CurveID {
 	curvePreferences := defaultCurvePreferences()
 	if c != nil && len(c.CurvePreferences) != 0 {
 		curvePreferences = slices.DeleteFunc(curvePreferences, func(x CurveID) bool {
@@ -1570,6 +1581,12 @@ func (chi *ClientHelloInfo) SupportsCertificate(c *Certificate) error {
 
 	var ecdsaCipherSuite bool
 	if priv, ok := c.PrivateKey.(crypto.Signer); ok {
+		// Clients that don't send signature_algorithms, like before TLS 1.2,
+		// skip selectSignatureScheme above, so apply the tlsauth GODEBUG
+		// setting here.
+		if !authPolicyAllowsPublicKey(priv.Public()) {
+			return &policyError{setting: "tlsauth", value: authPolicy(), msg: "tls: certificate"}
+		}
 		switch pub := priv.Public().(type) {
 		case *ecdsa.PublicKey:
 			var curve CurveID
@@ -1585,7 +1602,7 @@ func (chi *ClientHelloInfo) SupportsCertificate(c *Certificate) error {
 			}
 			var curveOk bool
 			for _, c := range chi.SupportedCurves {
-				if c == curve && config.supportsCurve(vers, c) {
+				if c == curve && slices.Contains(config.configuredCurves(vers), c) {
 					curveOk = true
 					break
 				}
@@ -1873,6 +1890,10 @@ func supportedSignatureAlgorithms(minVers uint16) []SignatureScheme {
 }
 
 func isDisabledSignatureAlgorithm(version uint16, s SignatureScheme, isCert bool) bool {
+	if !authPolicyAllowsSignatureAlgorithm(version, s) {
+		return true
+	}
+
 	// For the _cert extension we include all algorithms, including SHA-1 and
 	// PKCS#1 v1.5, because it's more likely that something on our side will be
 	// willing to accept a *-with-SHA1 certificate (e.g. with a custom
@@ -1902,10 +1923,10 @@ func isDisabledSignatureAlgorithm(version uint16, s SignatureScheme, isCert bool
 
 // supportedSignatureAlgorithmsCert returns the supported algorithms for
 // signatures in certificates.
-func supportedSignatureAlgorithmsCert() []SignatureScheme {
+func supportedSignatureAlgorithmsCert(version uint16) []SignatureScheme {
 	sigAlgs := defaultSupportedSignatureAlgorithms()
 	return slices.DeleteFunc(sigAlgs, func(s SignatureScheme) bool {
-		return isDisabledSignatureAlgorithm(0, s, true)
+		return isDisabledSignatureAlgorithm(version, s, true)
 	})
 }
 
@@ -1926,6 +1947,17 @@ func (e *CertificateVerificationError) Error() string {
 
 func (e *CertificateVerificationError) Unwrap() error {
 	return e.Err
+}
+
+// allowedChains returns chains that are allowed to be used in a TLS connection
+// based on the current fips140tls enforcement setting and on the tlsauth
+// GODEBUG setting. If this results in no chains it returns an error.
+func allowedChains(chains [][]*x509.Certificate) ([][]*x509.Certificate, error) {
+	chains, err := fipsAllowedChains(chains)
+	if err != nil {
+		return nil, err
+	}
+	return authPolicyAllowedChains(chains)
 }
 
 // fipsAllowedChains returns chains that are allowed to be used in a TLS connection
@@ -1959,18 +1991,25 @@ func anyValidVerifiedChain(verifiedChains [][]*x509.Certificate, opts x509.Verif
 		// root. On other platforms, we have to do full verification again,
 		// because EKU handling might differ. We will want to replace this with
 		// CertPool.Contains if/once that is available. See go.dev/issue/77376.
+		suffix := chain[len(chain)-1:]
 		if runtime.GOOS == "windows" || runtime.GOOS == "darwin" || runtime.GOOS == "ios" {
 			opts.Intermediates = x509.NewCertPool()
 			for _, cert := range chain[1:max(1, len(chain)-1)] {
 				opts.Intermediates.AddCert(cert)
 			}
-			leaf := chain[0]
-			if _, err := leaf.Verify(opts); err == nil {
-				return true
-			}
-		} else {
-			root := chain[len(chain)-1]
-			if _, err := root.Verify(opts); err == nil {
+			suffix = chain
+		}
+		paths, err := suffix[0].Verify(opts)
+		if err != nil {
+			continue
+		}
+		if authPolicy() == "all" {
+			return true
+		}
+		// Verify may have found a different path, with certificates not
+		// checked against tlsauth. Only accept the path we checked.
+		for _, path := range paths {
+			if slices.EqualFunc(path, suffix, (*x509.Certificate).Equal) {
 				return true
 			}
 		}

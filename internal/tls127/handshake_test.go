@@ -49,6 +49,9 @@ var (
 )
 
 func runTestAndUpdateIfNeeded(t *testing.T, name string, run func(t *testing.T, update bool)) {
+	// The recorded transcripts use the unrestricted group list.
+	setPolicy(t, "all", "all")
+
 	success := t.Run(name, func(t *testing.T) {
 		cryptotest.SetGlobalRandom(t, 0)
 		run(t, false)
