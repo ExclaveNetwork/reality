@@ -171,13 +171,13 @@ func (hs *serverHandshakeStateTLS13) realityHandshake(authKey []byte) error {
 
 	var cert []byte
 	if len(c.config.RealityServerConfig.MLDSA65Seed) > 0 {
-		cert = bytes.Clone(c.config.RealityServerConfig.signedCertificateMLDSA65())
+		cert = bytes.Clone(c.config.realityServerSignedCertificateMLDSA65())
 	} else {
-		cert = bytes.Clone(c.config.RealityServerConfig.signedCertificate())
+		cert = bytes.Clone(c.config.realityServerSignedCertificate())
 	}
 
 	h := hmac.New(sha512.New, authKey)
-	_, err = h.Write(c.config.RealityServerConfig.ed25519PrivateKey()[32:])
+	_, err = h.Write(c.config.realityServerED25519PrivateKey()[32:])
 	if err != nil {
 		return err
 	}
@@ -205,7 +205,7 @@ func (hs *serverHandshakeStateTLS13) realityHandshake(authKey []byte) error {
 
 	hs.cert = &Certificate{
 		Certificate: [][]byte{cert},
-		PrivateKey:  c.config.RealityServerConfig.ed25519PrivateKey(),
+		PrivateKey:  c.config.realityServerED25519PrivateKey(),
 	}
 	hs.sigAlg = Ed25519
 

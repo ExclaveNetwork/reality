@@ -992,39 +992,39 @@ type RealityServerConfig struct {
 	signedCertMLDSA65     []byte
 }
 
-func (c *RealityServerConfig) ed25519PrivateKey() ed25519.PrivateKey {
-	c.initED25519Priv.Do(func() {
+func (c *Config) realityServerED25519PrivateKey() ed25519.PrivateKey {
+	c.RealityServerConfig.initED25519Priv.Do(func() {
 		var err error
-		_, c.ed25519Priv, err = ed25519.GenerateKey(rand.Reader)
+		_, c.RealityServerConfig.ed25519Priv, err = ed25519.GenerateKey(c.rand())
 		if err != nil {
 			panic(err)
 		}
 	})
-	return c.ed25519Priv
+	return c.RealityServerConfig.ed25519Priv
 }
 
-func (c *RealityServerConfig) signedCertificate() []byte {
-	c.initSignedCert.Do(func() {
+func (c *Config) realityServerSignedCertificate() []byte {
+	c.RealityServerConfig.initSignedCert.Do(func() {
 		cert := x509.Certificate{SerialNumber: &big.Int{}}
 		var err error
-		c.signedCert, err = x509.CreateCertificate(rand.Reader, &cert, &cert, ed25519.PublicKey(c.ed25519PrivateKey()[32:]), c.ed25519PrivateKey())
+		c.RealityServerConfig.signedCert, err = x509.CreateCertificate(c.rand(), &cert, &cert, ed25519.PublicKey(c.realityServerED25519PrivateKey()[32:]), c.realityServerED25519PrivateKey())
 		if err != nil {
 			panic(err)
 		}
 	})
-	return c.signedCert
+	return c.RealityServerConfig.signedCert
 }
 
-func (c *RealityServerConfig) signedCertificateMLDSA65() []byte {
-	c.initSignedCertMLDSA65.Do(func() {
+func (c *Config) realityServerSignedCertificateMLDSA65() []byte {
+	c.RealityServerConfig.initSignedCertMLDSA65.Do(func() {
 		cert := x509.Certificate{SerialNumber: &big.Int{}, ExtraExtensions: []pkix.Extension{{Id: []int{0, 0}, Value: make([]byte, 3309)}}}
 		var err error
-		c.signedCertMLDSA65, err = x509.CreateCertificate(rand.Reader, &cert, &cert, ed25519.PublicKey(c.ed25519PrivateKey()[32:]), c.ed25519PrivateKey())
+		c.RealityServerConfig.signedCertMLDSA65, err = x509.CreateCertificate(c.rand(), &cert, &cert, ed25519.PublicKey(c.realityServerED25519PrivateKey()[32:]), c.realityServerED25519PrivateKey())
 		if err != nil {
 			panic(err)
 		}
 	})
-	return c.signedCertMLDSA65
+	return c.RealityServerConfig.signedCertMLDSA65
 }
 
 // EncryptedClientHelloKey holds a private key that is associated
