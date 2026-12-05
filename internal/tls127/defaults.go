@@ -7,6 +7,7 @@
 package tls
 
 import (
+	"runtime"
 	"slices"
 	_ "unsafe" // for linkname
 
@@ -34,12 +35,21 @@ func defaultCurveEnabled(c CurveID) bool {
 // include every supported key exchange.
 func curvePreferenceOrder() []CurveID {
 	classical := []CurveID{CurveP384, CurveP521, X25519, CurveP256}
-	if godebug.Value("tlsdemote256ecc") == "0" {
+	if shouldDisableTLSDemote256ECC() {
 		classical = []CurveID{X25519, CurveP256, CurveP384, CurveP521}
 	}
 	return slices.Concat([]CurveID{
 		X25519MLKEM768, SecP256r1MLKEM768, SecP384r1MLKEM1024, MLKEM1024,
 	}, classical)
+}
+
+func shouldDisableTLSDemote256ECC() bool {
+	switch runtime.Version() {
+	case "go1.27rc1", "go1.27rc2", "go1.27rc3", "go1.27.0", "go1.27.1", "go1.27.2", "go1.27.3", "go1.27.4":
+		return true
+	default:
+		return godebug.Value("tlsdemote256ecc") == "0"
+	}
 }
 
 // defaultSupportedSignatureAlgorithms returns the signature and hash algorithms that

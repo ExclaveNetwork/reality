@@ -7,6 +7,7 @@
 package tls
 
 import (
+	"runtime"
 	"slices"
 	_ "unsafe" // for linkname
 
@@ -20,7 +21,7 @@ import (
 // well as the preference order.
 func defaultCurvePreferences() []CurveID {
 	classical := []CurveID{CurveP384, CurveP521, X25519, CurveP256}
-	if godebug.Value("tlsdemote256ecc") == "0" {
+	if shouldDisableTLSDemote256ECC() {
 		classical = []CurveID{X25519, CurveP256, CurveP384, CurveP521}
 	}
 	switch {
@@ -32,6 +33,16 @@ func defaultCurvePreferences() []CurveID {
 		return slices.Concat([]CurveID{X25519MLKEM768}, classical)
 	default:
 		return slices.Concat([]CurveID{X25519MLKEM768, SecP256r1MLKEM768, SecP384r1MLKEM1024}, classical)
+	}
+}
+
+func shouldDisableTLSDemote256ECC() bool {
+	switch runtime.Version() {
+	case "go1.26rc1", "go1.26rc2", "go1.26rc3", "go1.26.0", "go1.26.1", "go1.26.2", "go1.26.3", "go1.26.4",
+		"go1.26.5", "go1.26.6", "go1.26.7", "go1.26.8", "go1.26.9", "go1.26.10", "go1.26.11":
+		return true
+	default:
+		return godebug.Value("tlsdemote256ecc") == "0"
 	}
 }
 
