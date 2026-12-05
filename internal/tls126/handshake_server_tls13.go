@@ -178,9 +178,9 @@ func (hs *serverHandshakeStateTLS13) processClientHello() error {
 	hs.hello.sessionId = hs.clientHello.sessionId
 	hs.hello.compressionMethod = compressionNone
 
-	preferenceList := defaultCipherSuitesTLS13
+	preferenceList := DefaultCipherSuitesTLS13
 	if !hasAESGCMHardwareSupport || !isAESGCMPreferred(hs.clientHello.cipherSuites) {
-		preferenceList = defaultCipherSuitesTLS13NoAES
+		preferenceList = DefaultCipherSuitesTLS13NoAES
 	}
 	for _, suiteID := range preferenceList {
 		hs.suite = mutualCipherSuiteTLS13(hs.clientHello.cipherSuites, suiteID)
@@ -489,7 +489,7 @@ func (hs *serverHandshakeStateTLS13) pickCertificate() error {
 
 	certificate, err := c.config.getCertificate(clientHelloInfo(hs.ctx, c, hs.clientHello))
 	if err != nil {
-		if err == errNoCertificates {
+		if err == ErrNoCertificates {
 			c.sendAlert(alertUnrecognizedName)
 		} else {
 			c.sendAlert(alertInternalError)

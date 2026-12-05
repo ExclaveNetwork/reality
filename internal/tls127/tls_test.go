@@ -1579,7 +1579,7 @@ func TestCipherSuites(t *testing.T) {
 			t.Errorf("%#04x: unexpected CipherSuiteName: got %q, expected %q", c.id, got, cc.Name)
 		}
 	}
-	for _, c := range cipherSuitesTLS13 {
+	for _, c := range CipherSuitesTLS13 {
 		cc := CipherSuiteByID(c.id)
 		if cc == nil {
 			t.Errorf("%#04x: no CipherSuite entry", c.id)

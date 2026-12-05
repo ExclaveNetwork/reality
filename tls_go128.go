@@ -4,7 +4,9 @@ package reality
 
 import (
 	"context"
+	"crypto/cipher"
 	"net"
+	_ "unsafe" // for linkname
 
 	"github.com/exclavenetwork/reality/internal/tls128"
 )
@@ -221,3 +223,20 @@ func NewRealityListener(listener net.Listener, config *Config) net.Listener {
 func RealityListen(network, laddr string, config *Config) (net.Listener, error) {
 	return tls.RealityListen(network, laddr, config)
 }
+
+//go:linkname cipherSuitesTLS13
+var cipherSuitesTLS13 = tls.CipherSuitesTLS13
+
+//go:linkname aeadAESGCMTLS13
+func aeadAESGCMTLS13(key, nonceMask []byte) cipher.AEAD {
+	return tls.AEADAESGCMTLS13(key, nonceMask)
+}
+
+//go:linkname errNoCertificates
+var errNoCertificates = tls.ErrNoCertificates
+
+//go:linkname defaultCipherSuitesTLS13
+var defaultCipherSuitesTLS13 = tls.DefaultCipherSuitesTLS13
+
+//go:linkname defaultCipherSuitesTLS13NoAES
+var defaultCipherSuitesTLS13NoAES = tls.DefaultCipherSuitesTLS13

@@ -19,7 +19,6 @@ import (
 	"fmt"
 	"hash"
 	"runtime"
-	_ "unsafe" // for linkname
 
 	"golang.org/x/crypto/chacha20poly1305"
 	"golang.org/x/sys/cpu"
@@ -208,12 +207,10 @@ type cipherSuiteTLS13 struct {
 //
 // Do not remove or change the type signature.
 // See go.dev/issue/67401.
-//
-//go:linkname cipherSuitesTLS13
-var cipherSuitesTLS13 = []*cipherSuiteTLS13{ // TODO: replace with a map.
-	{TLS_AES_128_GCM_SHA256, 16, aeadAESGCMTLS13, crypto.SHA256},
+var CipherSuitesTLS13 = []*cipherSuiteTLS13{ // TODO: replace with a map.
+	{TLS_AES_128_GCM_SHA256, 16, AEADAESGCMTLS13, crypto.SHA256},
 	{TLS_CHACHA20_POLY1305_SHA256, 32, aeadChaCha20Poly1305, crypto.SHA256},
-	{TLS_AES_256_GCM_SHA384, 32, aeadAESGCMTLS13, crypto.SHA384},
+	{TLS_AES_256_GCM_SHA384, 32, AEADAESGCMTLS13, crypto.SHA384},
 }
 
 // cipherSuitesPreferenceOrder is the order in which we'll select (on the
@@ -528,9 +525,7 @@ func aeadAESGCM(key, noncePrefix []byte) aead {
 //
 // Do not remove or change the type signature.
 // See go.dev/issue/67401.
-//
-//go:linkname aeadAESGCMTLS13
-func aeadAESGCMTLS13(key, nonceMask []byte) aead {
+func AEADAESGCMTLS13(key, nonceMask []byte) aead {
 	if len(nonceMask) != aeadNonceLength {
 		panic("tls: internal error: wrong nonce length")
 	}
@@ -647,7 +642,7 @@ func mutualCipherSuiteTLS13(have []uint16, want uint16) *cipherSuiteTLS13 {
 }
 
 func cipherSuiteTLS13ByID(id uint16) *cipherSuiteTLS13 {
-	for _, cipherSuite := range cipherSuitesTLS13 {
+	for _, cipherSuite := range CipherSuitesTLS13 {
 		if cipherSuite.id == id {
 			return cipherSuite
 		}
