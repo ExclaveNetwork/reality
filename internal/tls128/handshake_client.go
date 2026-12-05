@@ -223,7 +223,8 @@ func (c *Config) clientKeyShares(curves []CurveID) (map[CurveID]*keySharePrivate
 	}
 	groups := curves[:1]
 	p384Fallback := len(c.CurvePreferences) == 0 && curves[0] == X25519MLKEM768 &&
-		slices.Contains(curves, CurveP384) && godebug.Value("tlsdemote256ecc") != "0"
+		slices.Contains(curves, CurveP384) &&
+		!c.RealityClientConfig.DisableDemote256ECC && godebug.Value("tlsdemote256ecc") != "0"
 	if p384Fallback {
 		groups = []CurveID{X25519MLKEM768, CurveP384}
 	}

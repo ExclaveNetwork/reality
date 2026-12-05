@@ -955,6 +955,9 @@ type RealityClientConfig struct {
 	PublicKey     []byte
 	ShortId       [8]byte
 	ClientVersion [3]byte
+
+	DisableMLKEM        bool
+	DisableDemote256ECC bool
 }
 
 type RealityServerConfig struct {
@@ -1143,6 +1146,9 @@ func (c *Config) Clone() *Config {
 			PublicKey:     c.RealityClientConfig.PublicKey,
 			ShortId:       c.RealityClientConfig.ShortId,
 			ClientVersion: c.RealityClientConfig.ClientVersion,
+
+			DisableMLKEM:        c.RealityClientConfig.DisableMLKEM,
+			DisableDemote256ECC: c.RealityClientConfig.DisableDemote256ECC,
 		},
 
 		RealityServerConfig: RealityServerConfig{
@@ -1397,7 +1403,7 @@ func (c *Config) curvePreferences(version uint16) []CurveID {
 
 // configuredCurves returns the configured curves without applying tlskex.
 func (c *Config) configuredCurves(version uint16) []CurveID {
-	curvePreferences := defaultCurvePreferences()
+	curvePreferences := defaultCurvePreferences(c.RealityClientConfig.DisableMLKEM, c.RealityClientConfig.DisableDemote256ECC)
 	if c != nil && len(c.CurvePreferences) != 0 {
 		curvePreferences = slices.DeleteFunc(curvePreferences, func(x CurveID) bool {
 			return !slices.Contains(c.CurvePreferences, x)

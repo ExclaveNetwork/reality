@@ -19,14 +19,14 @@ import (
 
 // defaultCurvePreferences is the default set of supported key exchanges, as
 // well as the preference order.
-func defaultCurvePreferences() []CurveID {
+func defaultCurvePreferences(disableRealityMLKEM, disableRealityDemote256ECC bool) []CurveID {
 	classical := []CurveID{CurveP384, CurveP521, X25519, CurveP256}
-	if shouldDisableTLSDemote256ECC() {
+	if disableRealityDemote256ECC || shouldDisableTLSDemote256ECC() {
 		classical = []CurveID{X25519, CurveP256, CurveP384, CurveP521}
 	}
 	switch {
 	// tlsmlkem=0 restores the pre-Go 1.24 default.
-	case godebug.Value("tlsmlkem") == "0":
+	case disableRealityMLKEM, godebug.Value("tlsmlkem") == "0":
 		return classical
 	// tlssecpmlkem=0 restores the pre-Go 1.26 default.
 	case godebug.Value("tlssecpmlkem") == "0":

@@ -17,14 +17,14 @@ import (
 // them to apply local policies.
 
 // defaultCurveEnabled returns whether the key exchange c is enabled by default.
-func defaultCurveEnabled(c CurveID) bool {
+func defaultCurveEnabled(c CurveID, disableRealityMLKEM bool) bool {
 	switch c {
 	case X25519, CurveP256, CurveP384, CurveP521:
 		return true
 	case X25519MLKEM768:
-		return godebug.Value("tlsmlkem") != "0"
+		return !disableRealityMLKEM && godebug.Value("tlsmlkem") != "0"
 	case SecP256r1MLKEM768, SecP384r1MLKEM1024:
-		return godebug.Value("tlsmlkem") != "0" && godebug.Value("tlssecpmlkem") != "0"
+		return !disableRealityMLKEM && godebug.Value("tlsmlkem") != "0" && godebug.Value("tlssecpmlkem") != "0"
 	default:
 		return false
 	}
@@ -32,9 +32,9 @@ func defaultCurveEnabled(c CurveID) bool {
 
 // curvePreferenceOrder is the preference order of key exchanges. It must
 // include every supported key exchange.
-func curvePreferenceOrder() []CurveID {
+func curvePreferenceOrder(disableRealityDemote256ECC bool) []CurveID {
 	classical := []CurveID{CurveP384, CurveP521, X25519, CurveP256}
-	if godebug.Value("tlsdemote256ecc") == "0" {
+	if disableRealityDemote256ECC || godebug.Value("tlsdemote256ecc") == "0" {
 		classical = []CurveID{X25519, CurveP256, CurveP384, CurveP521}
 	}
 	return slices.Concat([]CurveID{

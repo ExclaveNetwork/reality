@@ -962,6 +962,9 @@ type RealityClientConfig struct {
 	PublicKey     []byte
 	ShortId       [8]byte
 	ClientVersion [3]byte
+
+	DisableMLKEM        bool
+	DisableDemote256ECC bool
 }
 
 type RealityServerConfig struct {
@@ -1155,6 +1158,9 @@ func (c *Config) Clone() *Config {
 			PublicKey:     c.RealityClientConfig.PublicKey,
 			ShortId:       c.RealityClientConfig.ShortId,
 			ClientVersion: c.RealityClientConfig.ClientVersion,
+
+			DisableMLKEM:        c.RealityClientConfig.DisableMLKEM,
+			DisableDemote256ECC: c.RealityClientConfig.DisableDemote256ECC,
 		},
 
 		RealityServerConfig: RealityServerConfig{
@@ -1402,7 +1408,7 @@ func supportedVersionsFromMax(maxVersion uint16) []uint16 {
 }
 
 func (c *Config) curvePreferences(version uint16) []CurveID {
-	return slices.DeleteFunc(curvePreferenceOrder(), func(x CurveID) bool {
+	return slices.DeleteFunc(curvePreferenceOrder(c.RealityClientConfig.DisableDemote256ECC), func(x CurveID) bool {
 		return !c.supportsCurve(version, x)
 	})
 }
@@ -1418,11 +1424,11 @@ func (c *Config) curveEnabled(version uint16, x CurveID) bool {
 			return false
 		}
 		// Ignore unimplemented entries in c.CurvePreferences.
-		if !slices.Contains(curvePreferenceOrder(), x) {
+		if !slices.Contains(curvePreferenceOrder(c.RealityClientConfig.DisableDemote256ECC), x) {
 			return false
 		}
 	} else {
-		if !defaultCurveEnabled(x) {
+		if !defaultCurveEnabled(x, c.RealityClientConfig.DisableMLKEM) {
 			return false
 		}
 	}

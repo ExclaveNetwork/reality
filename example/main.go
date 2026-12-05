@@ -127,9 +127,11 @@ func main() {
 		SessionTicketsDisabled: true,
 		InsecureSkipVerify:     true,
 		RealityClientConfig: reality.RealityClientConfig{
-			PublicKey:     publicKey.Bytes(),
-			ShortId:       shortId,
-			ClientVersion: [3]byte{1, 8, 1},
+			PublicKey:           publicKey.Bytes(),
+			ShortId:             shortId,
+			ClientVersion:       [3]byte{1, 8, 1},
+			DisableMLKEM:        false,
+			DisableDemote256ECC: true,
 		},
 		VerifyConnection: func(state reality.ConnectionState) error {
 			if publicKey, ok := state.PeerCertificates[0].PublicKey.(ed25519.PublicKey); ok {
@@ -169,9 +171,6 @@ func main() {
 			}
 			return nil
 		},
-	}
-	if disablePQ := false; disablePQ {
-		clientConfig.CurvePreferences = []reality.CurveID{reality.X25519, reality.CurveP256, reality.CurveP384, reality.CurveP521}
 	}
 	conn, err := reality.Dial("tcp", realityListener.Addr().String(), clientConfig)
 	if err != nil {
