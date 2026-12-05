@@ -1962,8 +1962,8 @@ func testVerifyCertificates(t *testing.T, version uint16) {
 
 func TestHandshakeMLKEM(t *testing.T) {
 	defaultWithPQ := []CurveID{X25519MLKEM768, SecP256r1MLKEM768, SecP384r1MLKEM1024,
-		X25519, CurveP256, CurveP384, CurveP521}
-	defaultWithoutPQ := []CurveID{X25519, CurveP256, CurveP384, CurveP521}
+		CurveP384, CurveP521, X25519, CurveP256}
+	defaultWithoutPQ := []CurveID{CurveP384, CurveP521, X25519, CurveP256}
 	var tests = []struct {
 		name           string
 		clientConfig   func(*Config)
@@ -1993,6 +1993,40 @@ func TestHandshakeMLKEM(t *testing.T) {
 			},
 			expectClient:   defaultWithPQ,
 			expectSelected: X25519,
+			expectHRR:      true,
+		},
+		{
+			name: "ServerCurvePreferencesP384",
+			serverConfig: func(config *Config) {
+				config.CurvePreferences = []CurveID{CurveP384}
+			},
+			expectClient:   defaultWithPQ,
+			expectSelected: CurveP384,
+		},
+		{
+			name: "ServerPrefersP521OverP256",
+			serverConfig: func(config *Config) {
+				config.CurvePreferences = []CurveID{CurveP256, CurveP521}
+			},
+			expectClient:   defaultWithPQ,
+			expectSelected: CurveP521,
+			expectHRR:      true,
+		},
+		{
+			name: "ServerWithoutPQ",
+			serverConfig: func(config *Config) {
+				config.CurvePreferences = []CurveID{X25519, CurveP256, CurveP384, CurveP521}
+			},
+			expectClient:   defaultWithPQ,
+			expectSelected: CurveP384,
+		},
+		{
+			name: "ClientClassicalCurvePreferences",
+			clientConfig: func(config *Config) {
+				config.CurvePreferences = []CurveID{X25519, CurveP256, CurveP384}
+			},
+			expectClient:   []CurveID{CurveP384, X25519, CurveP256},
+			expectSelected: CurveP384,
 		},
 		{
 			name: "ServerCurvePreferencesHRR",
@@ -2061,7 +2095,7 @@ func TestHandshakeMLKEM(t *testing.T) {
 				config.MaxVersion = VersionTLS12
 			},
 			expectClient:   defaultWithoutPQ,
-			expectSelected: X25519,
+			expectSelected: CurveP384,
 		},
 		{
 			name: "ServerTLSv12",
@@ -2069,7 +2103,7 @@ func TestHandshakeMLKEM(t *testing.T) {
 				config.MaxVersion = VersionTLS12
 			},
 			expectClient:   defaultWithPQ,
-			expectSelected: X25519,
+			expectSelected: CurveP384,
 		},
 	}
 

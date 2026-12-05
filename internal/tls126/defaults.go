@@ -19,18 +19,19 @@ import (
 // defaultCurvePreferences is the default set of supported key exchanges, as
 // well as the preference order.
 func defaultCurvePreferences() []CurveID {
+	classical := []CurveID{CurveP384, CurveP521, X25519, CurveP256}
+	if godebug.Value("tlsdemote256ecc") == "0" {
+		classical = []CurveID{X25519, CurveP256, CurveP384, CurveP521}
+	}
 	switch {
 	// tlsmlkem=0 restores the pre-Go 1.24 default.
 	case godebug.Value("tlsmlkem") == "0":
-		return []CurveID{X25519, CurveP256, CurveP384, CurveP521}
+		return classical
 	// tlssecpmlkem=0 restores the pre-Go 1.26 default.
 	case godebug.Value("tlssecpmlkem") == "0":
-		return []CurveID{X25519MLKEM768, X25519, CurveP256, CurveP384, CurveP521}
+		return slices.Concat([]CurveID{X25519MLKEM768}, classical)
 	default:
-		return []CurveID{
-			X25519MLKEM768, SecP256r1MLKEM768, SecP384r1MLKEM1024,
-			X25519, CurveP256, CurveP384, CurveP521,
-		}
+		return slices.Concat([]CurveID{X25519MLKEM768, SecP256r1MLKEM768, SecP384r1MLKEM1024}, classical)
 	}
 }
 
