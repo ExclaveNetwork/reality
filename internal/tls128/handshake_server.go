@@ -272,7 +272,7 @@ func (hs *serverHandshakeState) processClientHello() error {
 
 	hs.cert, err = c.config.getCertificate(clientHelloInfo(hs.ctx, c, hs.clientHello))
 	if err != nil {
-		if err == ErrNoCertificates {
+		if err == errNoCertificates {
 			c.sendAlert(alertUnrecognizedName)
 		} else {
 			c.sendAlert(alertInternalError)

@@ -111,7 +111,7 @@ func TestTrafficKey(t *testing.T) {
 	wantIV := parseVector(
 		`iv expanded (12 octets):  5d 31 3e b2 67 12 76 ee 13 00 0b 30`)
 
-	c := CipherSuitesTLS13[0]
+	c := cipherSuitesTLS13[0]
 	gotKey, gotIV := c.trafficKey(trafficSecret)
 	if !bytes.Equal(gotKey, wantKey) {
 		t.Errorf("cipherSuiteTLS13.trafficKey() gotKey = % x, want % x", gotKey, wantKey)

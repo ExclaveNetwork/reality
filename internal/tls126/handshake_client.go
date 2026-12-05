@@ -144,9 +144,9 @@ func (c *Conn) makeClientHello() (*clientHelloMsg, map[CurveID]*keySharePrivateK
 		}
 
 		if hasAESGCMHardwareSupport {
-			hello.cipherSuites = append(hello.cipherSuites, DefaultCipherSuitesTLS13...)
+			hello.cipherSuites = append(hello.cipherSuites, defaultCipherSuitesTLS13...)
 		} else {
-			hello.cipherSuites = append(hello.cipherSuites, DefaultCipherSuitesTLS13NoAES...)
+			hello.cipherSuites = append(hello.cipherSuites, defaultCipherSuitesTLS13NoAES...)
 		}
 
 		keyShareKeys, hello.keyShares, err = config.clientKeyShares(hello.supportedCurves)

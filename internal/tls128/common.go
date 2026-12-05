@@ -30,6 +30,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	_ "unsafe" // for linkname
 
 	"github.com/exclavenetwork/reality/internal/godebug"
 )
@@ -1490,7 +1491,9 @@ func (c *Config) mutualVersion(isClient, isQUIC bool, peerVersions []uint16) (ui
 //
 // Do not remove or change the type signature.
 // See go.dev/issue/67401.
-var ErrNoCertificates = errors.New("tls: no certificates configured")
+//
+//go:linkname errNoCertificates
+var errNoCertificates = errors.New("tls: no certificates configured")
 
 // getCertificate returns the best certificate for the given ClientHelloInfo,
 // defaulting to the first element of c.Certificates.
@@ -1504,7 +1507,7 @@ func (c *Config) getCertificate(clientHello *ClientHelloInfo) (*Certificate, err
 	}
 
 	if len(c.Certificates) == 0 {
-		return nil, ErrNoCertificates
+		return nil, errNoCertificates
 	}
 
 	if len(c.Certificates) == 1 {
