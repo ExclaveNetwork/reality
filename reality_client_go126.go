@@ -42,9 +42,9 @@ import (
 
 func (c *Config) makeRealityClientHello(hello *clientHelloMsg, keys map[CurveID]*keySharePrivateKeys) error {
 	var ecdhe *ecdh.PrivateKey
-	if key, ok := keys[X25519MLKEM768]; ok {
+	if key, ok := keys[X25519]; ok {
 		ecdhe = key.ecdhe
-	} else if key, ok := keys[X25519]; ok {
+	} else if key, ok := keys[X25519MLKEM768]; ok {
 		ecdhe = key.ecdhe
 	}
 	if ecdhe == nil {
