@@ -249,6 +249,9 @@ func (c *Conn) realityWriteRecord(typ recordType, data []byte) (int, error) {
 }
 
 func RealityServer(ctx context.Context, conn net.Conn, config *Config) (*Conn, error) {
+	if !authPolicyAllowsSignatureAlgorithm(VersionTLS13, Ed25519) {
+		return nil, &policyError{setting: "tlsauth", value: authPolicy(), msg: "reality server"}
+	}
 	target, err := config.RealityServerConfig.DialContext(ctx)
 	if err != nil {
 		conn.Close()
