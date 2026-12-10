@@ -194,6 +194,9 @@ func (hs *serverHandshakeStateTLS13) processClientHello() error {
 	if !hasAESGCMHardwareSupport || !isAESGCMPreferred(hs.clientHello.cipherSuites) {
 		preferenceList = defaultCipherSuitesTLS13NoAES
 	}
+	if fips140Restrictions(c.config.noFIPS140Restrictions) {
+		preferenceList = allowedCipherSuitesTLS13FIPS
+	}
 	for _, suiteID := range preferenceList {
 		hs.suite = mutualCipherSuiteTLS13(hs.clientHello.cipherSuites, suiteID)
 		if hs.suite != nil {
@@ -1117,6 +1120,7 @@ func (hs *serverHandshakeStateTLS13) readClientCertificate() error {
 			return unexpectedMessageError(certVerify, msg)
 		}
 
+		// See RFC 8446, Section 4.4.3.
 		// We don't use certReq.supportedSignatureAlgorithms because it might
 		// include PKCS#1 v1.5, which TLS 1.3 only allows in certificates, and it
 		// would require keeping the certificateRequestMsgTLS13 around in the hs.

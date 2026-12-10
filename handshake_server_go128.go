@@ -19,6 +19,8 @@ import (
 	"hash"
 	"io"
 	"time"
+
+	"github.com/exclavenetwork/reality/internal/godebug"
 )
 
 // serverHandshakeState contains details of a server handshake in progress.
@@ -543,6 +545,12 @@ func (hs *serverHandshakeState) checkForResumption() error {
 		// weird downgrade in client capabilities.
 		return errors.New("tls: session supported extended_master_secret but client does not")
 	}
+	if !sessionState.extMasterSecret && fips140Restrictions(c.config.noFIPS140Restrictions) {
+		if godebug.Value("fips140ems") != "0" {
+			// FIPS 140-3 requires the use of Extended Master Secret.
+			return nil
+		}
+	}
 
 	c.peerCertificates = sessionState.peerCertificates
 	c.ocspResponse = sessionState.ocspResponse
@@ -739,6 +747,12 @@ func (hs *serverHandshakeState) doFullHandshake() error {
 		hs.masterSecret = extMasterFromPreMasterSecret(c.vers, hs.suite, preMasterSecret,
 			hs.finishedHash.Sum())
 	} else {
+		if fips140Restrictions(c.config.noFIPS140Restrictions) {
+			if godebug.Value("fips140ems") != "0" {
+				c.sendAlert(alertHandshakeFailure)
+				return errors.New("tls: FIPS 140-3 requires the use of Extended Master Secret")
+			}
+		}
 		hs.masterSecret = masterFromPreMasterSecret(c.vers, hs.suite, preMasterSecret,
 			hs.clientHello.random, hs.hello.random)
 	}
@@ -993,6 +1007,11 @@ func (c *Conn) processCertsFromClient(certificate Certificate) error {
 	c.scts = certificate.SignedCertificateTimestamps
 
 	if len(certs) > 0 {
+		if fips140Restrictions(c.config.noFIPS140Restrictions) && !isCertificateAllowedFIPS(certs[0]) {
+			c.sendAlert(alertBadCertificate)
+			err := errors.New("client's certificate is not allowed in FIPS 140-3 mode")
+			return &CertificateVerificationError{UnverifiedCertificates: certs, Err: err}
+		}
 		if !authPolicyAllowsPublicKey(certs[0].PublicKey) {
 			c.sendAlert(alertBadCertificate)
 			err := &policyError{setting: "tlsauth", value: authPolicy(), msg: "client's certificate"}

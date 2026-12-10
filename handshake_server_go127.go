@@ -11,6 +11,7 @@ import (
 	"crypto"
 	"crypto/ecdsa"
 	"crypto/ed25519"
+	"crypto/fips140"
 	"crypto/mldsa"
 	"crypto/rsa"
 	"crypto/subtle"
@@ -20,6 +21,8 @@ import (
 	"hash"
 	"io"
 	"time"
+
+	"github.com/exclavenetwork/reality/internal/godebug"
 )
 
 // serverHandshakeState contains details of a server handshake in progress.
@@ -544,6 +547,12 @@ func (hs *serverHandshakeState) checkForResumption() error {
 		// weird downgrade in client capabilities.
 		return errors.New("tls: session supported extended_master_secret but client does not")
 	}
+	if !sessionState.extMasterSecret && fips140.Enabled() {
+		if godebug.Value("fips140ems") != "0" {
+			// FIPS 140-3 requires the use of Extended Master Secret.
+			return nil
+		}
+	}
 
 	c.peerCertificates = sessionState.peerCertificates
 	c.ocspResponse = sessionState.ocspResponse
@@ -740,6 +749,12 @@ func (hs *serverHandshakeState) doFullHandshake() error {
 		hs.masterSecret = extMasterFromPreMasterSecret(c.vers, hs.suite, preMasterSecret,
 			hs.finishedHash.Sum())
 	} else {
+		if fips140.Enabled() {
+			if godebug.Value("fips140ems") != "0" {
+				c.sendAlert(alertHandshakeFailure)
+				return errors.New("tls: FIPS 140-3 requires the use of Extended Master Secret")
+			}
+		}
 		hs.masterSecret = masterFromPreMasterSecret(c.vers, hs.suite, preMasterSecret,
 			hs.clientHello.random, hs.hello.random)
 	}
