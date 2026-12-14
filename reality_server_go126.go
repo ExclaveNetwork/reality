@@ -319,7 +319,7 @@ func RealityServer(ctx context.Context, conn net.Conn, config *Config) (*Conn, e
 		var peerPub []byte
 		for _, keyShare := range hs.clientHello.keyShares {
 			if !config.curveEnabled(VersionTLS13, keyShare.group) {
-				break
+				continue
 			}
 			if keyShare.group == X25519 && len(keyShare.data) == 32 {
 				peerPub = keyShare.data
@@ -329,7 +329,7 @@ func RealityServer(ctx context.Context, conn net.Conn, config *Config) (*Conn, e
 		if peerPub == nil {
 			for _, keyShare := range hs.clientHello.keyShares {
 				if !config.curveEnabled(VersionTLS13, keyShare.group) {
-					break
+					continue
 				}
 				if keyShare.group == X25519MLKEM768 && len(keyShare.data) == mlkem.EncapsulationKeySize768+32 {
 					peerPub = keyShare.data[mlkem.EncapsulationKeySize768:]
